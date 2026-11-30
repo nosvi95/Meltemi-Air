@@ -5,11 +5,13 @@
 TenderOS helps Greek SMEs discover, analyse, qualify for and prepare public tenders (Law 4412/2016 · ΕΣΗΔΗΣ · ΚΗΜΔΗΣ · Διαύγεια · TED). Every AI conclusion is traceable to a page in the tender documents or a record your team approved.
 
 ## Quick start
+Requires Node.js 20 or newer.
 ```bash
 npm install
-npm run build && npm start        # or: npm run dev
+npm run dev
 # open http://localhost:3000
 ```
+For a production build (`npm run build && npm start`), first set `SESSION_SECRET` to a random string of 32+ characters in `.env.local`. Without it, production mode refuses to create login sessions.
 No credentials are needed. Without them TenderOS runs in **demo mode**:
 - a local file-backed store (`.data/`, git-ignored) with local authentication;
 - a **deterministic analysis engine** instead of an LLM (labelled in the UI);
