@@ -20,7 +20,7 @@
 - **Lawful basis:** contract (service delivery). Analytics only with a configured PostHog key (EU host); text masking enabled.
 - **Data minimisation:** AI run logs store input hashes, not inputs.
 - **Rights:** JSON export of all organisation data (excluding password hashes); retention window for logs; deletion of documents removes the files and their pending extractions.
-- **Processors:** AI providers (Anthropic/OpenAI) under API terms; Supabase (EU region recommended); PostHog EU. A DPA is required with each before launch.
+- **Processors:** AI providers (Anthropic/OpenAI, or a free OpenAI-compatible provider) under API terms. Free tiers can have weaker data-use terms (e.g. Gemini unpaid usage outside the EEA/UK/CH may be used to improve Google products); for confidential company documents prefer a paid tier or local Ollama; Supabase (EU region recommended); PostHog EU. A DPA is required with each before launch.
 
 ## Known gaps / to do before production
 1. Multi-instance rate limiting (Redis/Upstash).

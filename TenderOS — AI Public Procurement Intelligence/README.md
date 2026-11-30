@@ -32,6 +32,23 @@ Copy `.env.example` to `.env.local`. Main variables:
 | `NEXT_PUBLIC_POSTHOG_KEY` / `_HOST` | Product analytics (EU host by default) |
 | `TENDEROS_SEED=false`, `TENDEROS_DEMO_LOGIN=false` | Disable sample data / demo login |
 
+## Using a free LLM
+Any OpenAI-compatible endpoint works. Set these in `.env.local`:
+```bash
+AI_PRIMARY_PROVIDER=compatible
+AI_COMPAT_PRESET=groq          # groq | gemini | openrouter | ollama
+AI_COMPAT_API_KEY=...          # not needed for ollama
+AI_COMPAT_MODEL=...            # optional; pick a current model from your provider's console
+```
+| Option | Cost | Privacy of uploaded documents | Notes |
+|---|---|---|---|
+| **Ollama** (local) | Free | Never leave your server | Needs a machine with a GPU or ≥16 GB RAM; not deployable on Vercel. Good for pilots with confidential documents. |
+| **Google Gemini** free quota | Free | Google's terms say unpaid usage may be used to improve its products, **except** for users in the EEA/UK/Switzerland, where paid-service terms apply — verify for your account | Strong Greek; generous context |
+| **Groq** free tier | Free, rate-limited | Check Groq's terms | Very fast; low tokens-per-minute limits on free tier |
+| **OpenRouter** `:free` models | Free, rate-limited | Varies by underlying provider | Set `AI_COMPAT_MODEL` explicitly |
+
+Free/open models usually extract fewer requirements than frontier models. TenderOS still discards anything whose quote can't be found on the cited page, so lower quality means fewer findings, not invented ones. Measure it with Settings → AI & quality → Run evaluation.
+
 ## Tests
 ```bash
 npm test             # unit tests: extraction, parsing, matching, decisions, compliance, permissions
@@ -40,7 +57,7 @@ npm run test:rls     # applies the Postgres migration in PGlite and checks RLS t
 npm run test:e2e     # full browser workflow against a running server (BASE_URL, needs Playwright)
 npm run lint         # TypeScript type-check
 ```
-Results at handover: 19/19 unit tests, quality gate passed, RLS isolation verified, 50/50 E2E checks.
+Results at handover: 20/20 unit tests, quality gate passed, RLS isolation verified, 50/50 E2E checks.
 
 ## Project layout
 ```

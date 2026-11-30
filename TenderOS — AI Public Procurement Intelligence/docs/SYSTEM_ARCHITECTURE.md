@@ -36,7 +36,7 @@ Persistence: demo = .data/db.json + .data/files (private) │ production = Supab
 6. **Q&A**: retrieved passages → LLM answer constrained to cited passage numbers; citations validated; extractive fallback with an evidence threshold.
 7. **Drafting**: only approved facts with ids → LLM → `used_fact_ids` validated → numeric hallucination guard → version saved.
 
-Provider order: `AI_PRIMARY_PROVIDER`, then the other configured provider, then the deterministic engine. Anthropic calls use the official SDK with structured outputs and server-side refusal fallback enabled. The model is configurable via `AI_ANTHROPIC_MODEL` (default `claude-opus-5-5`) and `AI_OPENAI_MODEL`.
+Provider order: `AI_PRIMARY_PROVIDER`, then the other configured providers, then the deterministic engine. Providers: Anthropic (official SDK), OpenAI, and **any OpenAI-compatible endpoint** (`compatible`: presets for Groq, Gemini, OpenRouter, local Ollama). The compatible provider tries strict JSON-schema output, falls back to JSON mode with the schema in the prompt, tolerates fenced JSON, and uses smaller extraction batches (12k chars) to fit free-tier token limits. Anthropic calls use the official SDK with structured outputs and server-side refusal fallback enabled. The model is configurable via `AI_ANTHROPIC_MODEL` (default `claude-opus-5-5`) and `AI_OPENAI_MODEL`.
 
 ## Background jobs
 - `/api/cron/notifications` (Bearer `CRON_SECRET`): reminders and retention for all organisations; schedule with Vercel Cron (`vercel.json`).
@@ -50,7 +50,7 @@ Provider order: `AI_PRIMARY_PROVIDER`, then the other configured provider, then 
 ## External dependencies & credentials
 | Dependency | Needed for | Status in this repo |
 |---|---|---|
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | LLM extraction, Q&A, drafting, embeddings | Missing → deterministic engine (labelled in UI) |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `AI_COMPAT_*` (free options) | LLM extraction, Q&A, drafting, embeddings (OpenAI only) | Missing → deterministic engine (labelled in UI) |
 | Supabase project | Production DB, auth, storage | Schema provided; not connected |
 | `api.ted.europa.eu` network access | TED live sync | Blocked in the dev environment; adapter disabled by default |
 | PostHog key | Product analytics | Optional; no-op without key |

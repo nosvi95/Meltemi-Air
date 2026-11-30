@@ -564,7 +564,7 @@ export interface AiRun {
   userId?: ID;
   service: AiService;
   promptVersion: string;
-  provider: "anthropic" | "openai" | "heuristic";
+  provider: "anthropic" | "openai" | "compatible" | "heuristic";
   model: string;
   inputHash: string;
   outputSummary: string;

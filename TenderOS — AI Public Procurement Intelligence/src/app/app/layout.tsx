@@ -3,7 +3,7 @@ import { Bell, Sparkles } from "lucide-react";
 import { requireOrg } from "@/lib/auth/context";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { db } from "@/lib/db/store";
-import { llmAvailable } from "@/lib/ai/config";
+import { activeModelLabel, llmAvailable } from "@/lib/ai/config";
 import { ensureSeeded } from "@/lib/seed/seed";
 import { generateReminders } from "@/lib/services/workflow";
 import { subscriptionFor } from "@/lib/billing/usage";
@@ -46,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <div className="flex-1 overflow-y-auto pb-4"><SideNav /></div>
         <div className="border-t border-white/10 px-4 py-3 text-[11.5px] text-white/50">
-          <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />{ai ? "AI analysis: provider connected" : "AI analysis: deterministic engine (no AI key)"}</div>
+          <div className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />{ai ? `AI: ${activeModelLabel()}` : "AI analysis: deterministic engine (no AI key)"}</div>
         </div>
       </aside>
 

@@ -4,7 +4,24 @@ import "server-only";
  * AI configuration. All keys are read server-side only; nothing here is
  * importable from client components ("server-only").
  */
-export type ProviderName = "anthropic" | "openai";
+/**
+ * "compatible" = any OpenAI-compatible endpoint, which covers the main free
+ * options: Groq (free tier), Google Gemini (free quota), OpenRouter (":free"
+ * models) and Ollama (local, free, data never leaves your machine).
+ */
+export type ProviderName = "anthropic" | "openai" | "compatible";
+
+/**
+ * Presets for OpenAI-compatible providers. Default models are starting points:
+ * free model line-ups change often, so set AI_COMPAT_MODEL to a model listed in
+ * your provider's console.
+ */
+export const COMPAT_PRESETS: Record<string, { label: string; baseUrl: string; model: string; needsKey: boolean }> = {
+  groq: { label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", needsKey: true },
+  gemini: { label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/", model: "gemini-2.5-flash", needsKey: true },
+  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "", needsKey: true },
+  ollama: { label: "Ollama (local)", baseUrl: "http://localhost:11434/v1", model: "qwen2.5:7b", needsKey: false },
+};
 
 export interface AiConfig {
   anthropicKey?: string;
@@ -12,29 +29,53 @@ export interface AiConfig {
   primary: ProviderName;
   anthropicModel: string;
   openaiModel: string;
+  compat?: { label: string; baseUrl: string; apiKey?: string; model: string };
   embeddingProvider: "openai" | "none";
   embeddingModel: string;
 }
 
+function compatConfig(): AiConfig["compat"] {
+  const preset = COMPAT_PRESETS[(process.env.AI_COMPAT_PRESET || "").toLowerCase()];
+  const baseUrl = process.env.AI_COMPAT_BASE_URL || preset?.baseUrl;
+  const model = process.env.AI_COMPAT_MODEL || preset?.model;
+  const apiKey = process.env.AI_COMPAT_API_KEY || undefined;
+  if (!baseUrl || !model) return undefined;
+  if (preset?.needsKey && !apiKey && !process.env.AI_COMPAT_BASE_URL) return undefined;
+  return { label: preset?.label ?? "OpenAI-compatible", baseUrl, apiKey, model };
+}
+
 export function aiConfig(): AiConfig {
+  const p = process.env.AI_PRIMARY_PROVIDER as ProviderName;
   return {
     anthropicKey: process.env.ANTHROPIC_API_KEY || undefined,
     openaiKey: process.env.OPENAI_API_KEY || undefined,
-    primary: (process.env.AI_PRIMARY_PROVIDER as ProviderName) === "openai" ? "openai" : "anthropic",
+    primary: p === "openai" || p === "compatible" ? p : "anthropic",
     anthropicModel: process.env.AI_ANTHROPIC_MODEL || "claude-opus-5-5",
     openaiModel: process.env.AI_OPENAI_MODEL || "gpt-4.1-mini",
+    compat: compatConfig(),
     embeddingProvider: process.env.OPENAI_API_KEY && process.env.AI_EMBEDDING_PROVIDER !== "none" ? "openai" : "none",
     embeddingModel: process.env.AI_EMBEDDING_MODEL || "text-embedding-3-small",
   };
 }
 
-/** Provider order for a call: primary first, then the other one if configured. */
+/** Provider order for a call: primary first, then the other configured providers. */
 export function providerChain(): ProviderName[] {
   const c = aiConfig();
   const available: ProviderName[] = [];
   if (c.anthropicKey) available.push("anthropic");
   if (c.openaiKey) available.push("openai");
-  return available.sort((a) => (a === c.primary ? -1 : 1));
+  if (c.compat) available.push("compatible");
+  return [...available.filter((x) => x === c.primary), ...available.filter((x) => x !== c.primary)];
+}
+
+/** Human-readable description of the active primary model, for the UI. */
+export function activeModelLabel(): string {
+  const c = aiConfig();
+  const first = providerChain()[0];
+  if (!first) return "Deterministic engine (no AI provider)";
+  if (first === "anthropic") return `Anthropic · ${c.anthropicModel}`;
+  if (first === "openai") return `OpenAI · ${c.openaiModel}`;
+  return `${c.compat!.label} · ${c.compat!.model}`;
 }
 
 export function llmAvailable(): boolean {

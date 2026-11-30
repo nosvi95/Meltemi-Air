@@ -2,7 +2,7 @@ import { requireOrg } from "@/lib/auth/context";
 import { db } from "@/lib/db/store";
 import { forOrg } from "@/lib/services/scope";
 import { can } from "@/lib/auth/permissions";
-import { aiConfig, llmAvailable } from "@/lib/ai/config";
+import { activeModelLabel, aiConfig, llmAvailable, providerChain } from "@/lib/ai/config";
 import { PROMPTS } from "@/lib/ai/prompts";
 import { plans } from "@/lib/billing/plans";
 import { limitFor, subscriptionFor, usage } from "@/lib/billing/usage";
@@ -167,11 +167,14 @@ function Ai({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-px bg-line text-[13px] sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["Status", llmAvailable() ? "Provider connected" : "Deterministic engine (no key)"],
-            ["Primary", `${c.primary}${c.primary === "anthropic" ? ` · ${c.anthropicModel}` : ` · ${c.openaiModel}`}`],
-            ["Fallback", c.anthropicKey && c.openaiKey ? "Secondary provider, then deterministic engine" : "Deterministic engine"],
+            ["Primary", activeModelLabel()],
+            ["Fallback", providerChain().length > 1 ? `${providerChain().slice(1).join(", ")}, then deterministic engine` : "Deterministic engine"],
             ["Embeddings", c.embeddingProvider === "none" ? "Off — lexical BM25 retrieval" : `${c.embeddingModel} + BM25 hybrid`],
           ].map(([k, v]) => <div key={k} className="bg-white px-5 py-3"><div className="text-xs text-muted">{k}</div><div className="font-medium">{v}</div></div>)}
         </div>
+        {c.compat && providerChain()[0] === "compatible" && (
+          <div className="border-t border-line px-5 py-3"><Notice tone="warn">Using a free / open model ({c.compat.label}). Quality is usually lower than frontier models — expect fewer extracted requirements (unverifiable items are still discarded). Run the evaluation below to measure it. Check your provider’s data-use terms before uploading confidential company documents{c.compat.label.startsWith("Ollama") ? " (Ollama runs locally: documents never leave your server)" : ""}.</Notice></div>
+        )}
         <div className="border-t border-line px-5 py-3 text-xs text-muted">Prompt versions: {Object.values(PROMPTS).map((p) => p.version).join(" · ")}</div>
       </Card>
       <Card>

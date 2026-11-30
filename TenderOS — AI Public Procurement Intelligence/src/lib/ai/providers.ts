@@ -78,6 +78,64 @@ async function callOpenAI(input: JsonCallInput) {
   };
 }
 
+/** Extract a JSON object from model text (tolerates ```json fences and leading prose). */
+export function parseJsonLoose(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try { return JSON.parse(t); } catch { /* fall through */ }
+  const start = t.indexOf("{"), end = t.lastIndexOf("}");
+  if (start >= 0 && end > start) return JSON.parse(t.slice(start, end + 1));
+  throw new Error("Model did not return valid JSON.");
+}
+
+let compatClient: { key: string; client: OpenAI } | null = null;
+
+/**
+ * Any OpenAI-compatible endpoint (Groq, Gemini, OpenRouter, Ollama…).
+ * Tries strict JSON-schema output first; if the endpoint or model rejects it,
+ * retries in JSON mode with the schema embedded in the prompt. Either way the
+ * caller validates with zod and the grounding check, so weaker free models can
+ * produce fewer results but cannot inject unverifiable ones.
+ */
+async function callCompatible(input: JsonCallInput) {
+  const c = aiConfig().compat!;
+  const key = `${c.baseUrl}|${c.apiKey ?? ""}`;
+  if (compatClient?.key !== key) {
+    compatClient = { key, client: new OpenAI({ baseURL: c.baseUrl, apiKey: c.apiKey ?? "not-needed", maxRetries: 2, timeout: 180_000 }) };
+  }
+  const client = compatClient.client;
+  const messages = (system: string) => [
+    { role: "system" as const, content: system },
+    { role: "user" as const, content: input.user },
+  ];
+  let res;
+  try {
+    res = await client.chat.completions.create({
+      model: c.model,
+      max_tokens: input.maxTokens ?? 8000,
+      temperature: 0,
+      messages: messages(input.system),
+      response_format: { type: "json_schema", json_schema: { name: input.schemaName, schema: input.schema, strict: true } },
+    });
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status !== 400 && status !== 422) throw e;
+    res = await client.chat.completions.create({
+      model: c.model,
+      max_tokens: input.maxTokens ?? 8000,
+      temperature: 0,
+      messages: messages(`${input.system}\n\nRespond with a single JSON object only, matching this JSON Schema exactly:\n${JSON.stringify(input.schema)}`),
+      response_format: { type: "json_object" },
+    });
+  }
+  const text = res.choices[0]?.message?.content ?? "";
+  return {
+    data: parseJsonLoose(text),
+    model: res.model || c.model,
+    tokensIn: res.usage?.prompt_tokens ?? 0,
+    tokensOut: res.usage?.completion_tokens ?? 0,
+  };
+}
+
 /**
  * Structured JSON generation with provider fallback (primary → secondary).
  * Callers validate `data` with zod and fall back to the deterministic engine
@@ -90,7 +148,7 @@ export async function generateJson(input: JsonCallInput): Promise<JsonCallResult
   for (const provider of chain) {
     const started = Date.now();
     try {
-      const r = provider === "anthropic" ? await callAnthropic(input) : await callOpenAI(input);
+      const r = provider === "anthropic" ? await callAnthropic(input) : provider === "openai" ? await callOpenAI(input) : await callCompatible(input);
       const [pin, pout] = priceFor(r.model.replace(/-\d{8}$/, ""));
       return {
         ...r,

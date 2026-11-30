@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, newId, nowIso, persist } from "@/lib/db/store";
 import type { Evidence, QaAnswer, TenderRequirement } from "@/lib/types";
 import { embed, generateJson, NoProviderError } from "@/lib/ai/providers";
-import { llmAvailable } from "@/lib/ai/config";
+import { llmAvailable, providerChain } from "@/lib/ai/config";
 import { PROMPTS } from "@/lib/ai/prompts";
 import { hashInput, heuristicRun, recordAiRun } from "@/lib/ai/runs";
 import { detectContradictions, extractRequirementsHeuristic } from "@/lib/engine/extract";
@@ -69,11 +69,23 @@ export function isGrounded(excerptText: string, pageText: string): boolean {
 
 type Draft = Omit<TenderRequirement, "id" | "orgId" | "tenderId" | "createdAt" | "verification">;
 
+/**
+ * Characters of document text per extraction call. Free tiers have low
+ * tokens-per-minute limits and local models small context windows, so the
+ * OpenAI-compatible provider defaults to smaller batches. Override with
+ * AI_EXTRACTION_BATCH_CHARS.
+ */
+function extractionBatchChars() {
+  const env = Number(process.env.AI_EXTRACTION_BATCH_CHARS);
+  if (Number.isFinite(env) && env >= 2000) return env;
+  return providerChain()[0] === "compatible" ? 12_000 : 40_000;
+}
+
 export async function llmExtract(actor: Actor, pages: { page: number; text: string }[], doc: { id: string; filename: string }) {
   const batches: { page: number; text: string }[][] = [];
   let cur: typeof pages = [], size = 0;
   for (const p of pages) {
-    if (size + p.text.length > 40_000 && cur.length) { batches.push(cur); cur = []; size = 0; }
+    if (size + p.text.length > extractionBatchChars() && cur.length) { batches.push(cur); cur = []; size = 0; }
     cur.push(p); size += p.text.length;
   }
   if (cur.length) batches.push(cur);
