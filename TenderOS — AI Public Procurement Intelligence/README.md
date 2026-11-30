@@ -24,7 +24,7 @@ Copy `.env.example` to `.env.local`. Main variables:
 |---|---|
 | `ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` (default `claude-opus-5-5`) | LLM extraction, Q&A, drafting (primary) |
 | `OPENAI_API_KEY`, `AI_OPENAI_MODEL` | Secondary provider and embeddings |
-| `AI_PRIMARY_PROVIDER` | `anthropic` or `openai` |
+| `AI_PRIMARY_PROVIDER` | `anthropic`, `openai` or `compatible` (free options, see below) |
 | `SESSION_SECRET` | **Required in production** (≥32 chars) |
 | `CRON_SECRET` | Protects `/api/cron/notifications` |
 | `TED_LIVE_ENABLED=true` | Enable the TED Search API adapter (needs network access to api.ted.europa.eu) |
