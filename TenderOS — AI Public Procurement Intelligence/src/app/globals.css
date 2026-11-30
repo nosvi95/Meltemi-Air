@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-navy-950: #07111f;
+  --color-navy-900: #0b1b33;
+  --color-navy-800: #12284a;
+  --color-navy-700: #1b3762;
+  --color-navy-600: #2a4b7c;
+  --color-accent-600: #3b5b8c;
+  --color-accent-500: #4a6fa5;
+  --color-accent-100: #e6edf7;
+  --color-accent-50: #f2f6fb;
+  --color-paper: #f7f7f4;
+  --color-ink: #141a24;
+  --color-muted: #5b6573;
+  --color-line: #e3e5e8;
+  --color-line-strong: #cfd3d9;
+
+  --color-ok-700: #1f6b46;
+  --color-ok-50: #ecf6f0;
+  --color-warn-700: #8a5a12;
+  --color-warn-50: #fbf4e6;
+  --color-bad-700: #a3271d;
+  --color-bad-50: #fbeeec;
+  --color-info-700: #2d5a8f;
+  --color-info-50: #edf3fa;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-feature-settings: "cv11", "ss01", "tnum";
+}
+.tabular { font-variant-numeric: tabular-nums; }
+::selection { background: var(--color-accent-100); }
+
+.prose-draft h1, .prose-draft h2, .prose-draft h3 { font-weight: 600; margin: 0.75rem 0 0.25rem; }
+.prose-draft table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
+.prose-draft td, .prose-draft th { border: 1px solid var(--color-line); padding: 0.375rem 0.5rem; vertical-align: top; }
+.prose-draft ul { list-style: disc; padding-left: 1.25rem; }
+.prose-draft ol { list-style: decimal; padding-left: 1.25rem; }
+.prose-draft p { margin: 0.5rem 0; }
+.prose-draft mark { background: #fdecc8; color: #6b4300; padding: 0 2px; border-radius: 2px; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton { position: relative; overflow: hidden; background: #eceef1; border-radius: 6px; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation: shimmer 1.4s infinite; }
+
+/* Grid items may shrink below their content width so wide tables scroll inside their card instead of the page. */
+.grid > * { min-width: 0; }

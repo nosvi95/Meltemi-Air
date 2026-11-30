@@ -1,0 +1,52 @@
+{
+  "name": "tenderos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TenderOS — AI Public Procurement Intelligence for SMEs",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "eval": "tsx scripts/run-eval.ts",
+    "seed:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && echo Demo data cleared; it is re-seeded on next start",
+    "test:rls": "node supabase/tests/rls-check.mjs",
+    "test:e2e": "NODE_PATH=$(npm root -g) node tests/e2e/flow.cjs",
+    "sample:pdf": "NODE_PATH=$(npm root -g) node scripts/make-sample-pdf.cjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
+    "lucide-react": "^1.84.0",
+    "mammoth": "^1.13.0",
+    "next": "^15.5.29",
+    "openai": "^7.65.0",
+    "posthog-js": "^1.456.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.1",
+    "unpdf": "^2.2.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
