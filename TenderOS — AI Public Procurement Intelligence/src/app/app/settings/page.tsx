@@ -169,7 +169,7 @@ function Ai({ ctx }: { ctx: Ctx }) {
             ["Status", llmAvailable() ? "Provider connected" : "Deterministic engine (no key)"],
             ["Primary", activeModelLabel()],
             ["Fallback", providerChain().length > 1 ? `${providerChain().slice(1).join(", ")}, then deterministic engine` : "Deterministic engine"],
-            ["Embeddings", c.embeddingProvider === "none" ? "Off — lexical BM25 retrieval" : `${c.embeddingModel} + BM25 hybrid`],
+            ["Embeddings", c.embeddingProvider === "none" ? "Off — lexical BM25 retrieval" : c.embeddingProvider === "ollama" ? `Local · ${c.ollamaEmbedModel} + BM25 hybrid` : `${c.embeddingModel} + BM25 hybrid`],
           ].map(([k, v]) => <div key={k} className="bg-white px-5 py-3"><div className="text-xs text-muted">{k}</div><div className="font-medium">{v}</div></div>)}
         </div>
         {c.compat && providerChain()[0] === "compatible" && (

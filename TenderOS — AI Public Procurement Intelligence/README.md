@@ -34,6 +34,14 @@ Copy `.env.example` to `.env.local`. Main variables:
 | `NEXT_PUBLIC_POSTHOG_KEY` / `_HOST` | Product analytics (EU host by default) |
 | `TENDEROS_SEED=false`, `TENDEROS_DEMO_LOGIN=false` | Disable sample data / demo login |
 
+## Zero-cost MVP with a local LLM (Ollama)
+Real AI analysis for €0, with documents never leaving your machine:
+```powershell
+npm run setup:local-ai      # Windows: installs Ollama, picks a model for your RAM, writes .env.local
+npm run dev
+```
+macOS/Linux: `npm run setup:local-ai:unix`. Full guide, hardware expectations and free ways to give pilot users access: [docs/ZERO_COST_MVP.md](docs/ZERO_COST_MVP.md).
+
 ## Using a free LLM
 Any OpenAI-compatible endpoint works. Set these in `.env.local`:
 ```bash
@@ -59,7 +67,7 @@ npm run test:rls     # applies the Postgres migration in PGlite and checks RLS t
 npm run test:e2e     # full browser workflow against a running server (BASE_URL, needs Playwright)
 npm run lint         # TypeScript type-check
 ```
-Results at handover: 20/20 unit tests, quality gate passed, RLS isolation verified, 50/50 E2E checks.
+Results at handover: 21/21 unit tests, quality gate passed, RLS isolation verified, 50/50 E2E checks.
 
 ## Project layout
 ```

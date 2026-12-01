@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
-import { aiConfig, priceFor, providerChain, type ProviderName } from "./config";
+import { aiConfig, ollamaRoot, priceFor, providerChain, type ProviderName } from "./config";
 
 export interface JsonCallInput {
   system: string;
@@ -96,11 +96,53 @@ let compatClient: { key: string; client: OpenAI } | null = null;
  * caller validates with zod and the grounding check, so weaker free models can
  * produce fewer results but cannot inject unverifiable ones.
  */
+export class ContextOverflowError extends Error {}
+
+/**
+ * Ollama native API. Unlike its OpenAI-compatible endpoint, /api/chat lets us
+ * set the context window per request (num_ctx). Ollama's default window can be
+ * as small as 4k tokens, and longer prompts are truncated without an error, so
+ * we set it explicitly and fail loudly if the prompt still did not fit.
+ */
+async function callOllama(input: JsonCallInput) {
+  const c = aiConfig().compat!;
+  const res = await fetch(`${ollamaRoot(c.baseUrl)}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: c.model,
+      stream: false,
+      keep_alive: "30m",
+      format: input.schema,
+      options: { num_ctx: c.numCtx, temperature: 0 },
+      messages: [
+        { role: "system", content: `${input.system}\n\nRespond with JSON matching the provided schema.` },
+        { role: "user", content: input.user },
+      ],
+    }),
+    signal: AbortSignal.timeout(c.timeoutMs),
+  });
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 300);
+    if (res.status === 404 && /not found/i.test(body)) throw new Error(`Ollama model "${c.model}" is not installed. Run: ollama pull ${c.model}`);
+    throw new Error(`Ollama responded ${res.status}: ${body}`);
+  }
+  const j = (await res.json()) as { model?: string; message?: { content?: string }; prompt_eval_count?: number; eval_count?: number; done_reason?: string };
+  const tokensIn = j.prompt_eval_count ?? 0;
+  const tokensOut = j.eval_count ?? 0;
+  if (tokensIn >= c.numCtx - 16) {
+    throw new ContextOverflowError(`Prompt (${tokensIn} tokens) filled the ${c.numCtx}-token context window, so text may have been cut off. Lower AI_EXTRACTION_BATCH_CHARS or raise AI_OLLAMA_NUM_CTX.`);
+  }
+  if (j.done_reason === "length") throw new Error("Ollama output was truncated (context window full). Raise AI_OLLAMA_NUM_CTX.");
+  return { data: parseJsonLoose(j.message?.content ?? ""), model: j.model || c.model, tokensIn, tokensOut };
+}
+
 async function callCompatible(input: JsonCallInput) {
   const c = aiConfig().compat!;
+  if (c.kind === "ollama") return callOllama(input);
   const key = `${c.baseUrl}|${c.apiKey ?? ""}`;
   if (compatClient?.key !== key) {
-    compatClient = { key, client: new OpenAI({ baseURL: c.baseUrl, apiKey: c.apiKey ?? "not-needed", maxRetries: 2, timeout: 180_000 }) };
+    compatClient = { key, client: new OpenAI({ baseURL: c.baseUrl, apiKey: c.apiKey ?? "not-needed", maxRetries: 2, timeout: c.timeoutMs }) };
   }
   const client = compatClient.client;
   const messages = (system: string) => [
@@ -164,11 +206,30 @@ export async function generateJson(input: JsonCallInput): Promise<JsonCallResult
   throw new Error(`All AI providers failed: ${attempts.map((a) => `${a.provider}: ${a.error}`).join("; ")}`);
 }
 
-/** Embeddings via OpenAI when configured; returns null when unavailable (lexical retrieval is used instead). */
+/**
+ * Embeddings: OpenAI when configured, otherwise a local Ollama embedding model
+ * (AI_OLLAMA_EMBED_MODEL, e.g. bge-m3). Returns null when neither is available;
+ * retrieval then uses lexical BM25 only.
+ */
 export async function embed(texts: string[]): Promise<number[][] | null> {
   const c = aiConfig();
-  if (c.embeddingProvider !== "openai" || texts.length === 0) return null;
-  openaiClient ??= new OpenAI({ apiKey: c.openaiKey, maxRetries: 2, timeout: 60_000 });
-  const res = await openaiClient.embeddings.create({ model: c.embeddingModel, input: texts });
-  return res.data.map((d) => d.embedding);
+  if (texts.length === 0 || c.embeddingProvider === "none") return null;
+  if (c.embeddingProvider === "openai") {
+    openaiClient ??= new OpenAI({ apiKey: c.openaiKey, maxRetries: 2, timeout: 60_000 });
+    const res = await openaiClient.embeddings.create({ model: c.embeddingModel, input: texts });
+    return res.data.map((d) => d.embedding);
+  }
+  const root = c.compat?.kind === "ollama" ? ollamaRoot(c.compat.baseUrl) : (process.env.AI_OLLAMA_URL || "http://localhost:11434");
+  const out: number[][] = [];
+  for (let i = 0; i < texts.length; i += 32) {
+    const res = await fetch(`${root}/api/embed`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: c.ollamaEmbedModel, input: texts.slice(i, i + 32), keep_alive: "30m" }),
+      signal: AbortSignal.timeout(5 * 60_000),
+    });
+    if (!res.ok) throw new Error(`Ollama embeddings responded ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    out.push(...((await res.json()) as { embeddings: number[][] }).embeddings);
+  }
+  return out;
 }

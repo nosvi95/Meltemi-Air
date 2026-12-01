@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db, newId, nowIso, persist } from "@/lib/db/store";
 import type { Evidence, QaAnswer, TenderRequirement } from "@/lib/types";
 import { embed, generateJson, NoProviderError } from "@/lib/ai/providers";
-import { llmAvailable, providerChain } from "@/lib/ai/config";
+import { aiConfig, llmAvailable, providerChain } from "@/lib/ai/config";
 import { PROMPTS } from "@/lib/ai/prompts";
 import { hashInput, heuristicRun, recordAiRun } from "@/lib/ai/runs";
 import { detectContradictions, extractRequirementsHeuristic } from "@/lib/engine/extract";
@@ -78,7 +78,12 @@ type Draft = Omit<TenderRequirement, "id" | "orgId" | "tenderId" | "createdAt" |
 function extractionBatchChars() {
   const env = Number(process.env.AI_EXTRACTION_BATCH_CHARS);
   if (Number.isFinite(env) && env >= 2000) return env;
-  return providerChain()[0] === "compatible" ? 12_000 : 40_000;
+  if (providerChain()[0] !== "compatible") return 40_000;
+  const c = aiConfig().compat!;
+  // Ollama: fit the batch inside the context window. Greek text can take ~1 token
+  // per 1.5 characters; reserve ~5k tokens for instructions, schema and output.
+  if (c.kind === "ollama") return Math.max(2000, Math.min(12_000, Math.floor((c.numCtx - 5000) * 1.5)));
+  return 12_000;
 }
 
 export async function llmExtract(actor: Actor, pages: { page: number; text: string }[], doc: { id: string; filename: string }) {

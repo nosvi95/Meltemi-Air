@@ -29,8 +29,15 @@ export interface AiConfig {
   primary: ProviderName;
   anthropicModel: string;
   openaiModel: string;
-  compat?: { label: string; baseUrl: string; apiKey?: string; model: string };
-  embeddingProvider: "openai" | "none";
+  compat?: {
+    label: string; baseUrl: string; apiKey?: string; model: string;
+    /** "ollama" = use Ollama's native API (explicit context size, schema-constrained output). */
+    kind: "openai" | "ollama";
+    numCtx: number; timeoutMs: number;
+  };
+  /** Local embedding model served by Ollama (e.g. bge-m3), used when OpenAI embeddings are not configured. */
+  ollamaEmbedModel?: string;
+  embeddingProvider: "openai" | "ollama" | "none";
   embeddingModel: string;
 }
 
@@ -41,7 +48,16 @@ function compatConfig(): AiConfig["compat"] {
   const apiKey = process.env.AI_COMPAT_API_KEY || undefined;
   if (!baseUrl || !model) return undefined;
   if (preset?.needsKey && !apiKey && !process.env.AI_COMPAT_BASE_URL) return undefined;
-  return { label: preset?.label ?? "OpenAI-compatible", baseUrl, apiKey, model };
+  const isOllama = preset === COMPAT_PRESETS.ollama || /:11434\b/.test(baseUrl) || process.env.AI_COMPAT_KIND === "ollama";
+  const kind = process.env.AI_COMPAT_KIND === "openai" ? "openai" : isOllama ? "ollama" : "openai";
+  const numCtx = Math.max(4096, Number(process.env.AI_OLLAMA_NUM_CTX) || 16384);
+  const timeoutMs = Number(process.env.AI_COMPAT_TIMEOUT_MS) || (kind === "ollama" ? 15 * 60_000 : 180_000);
+  return { label: preset?.label ?? (kind === "ollama" ? "Ollama (local)" : "OpenAI-compatible"), baseUrl, apiKey, model, kind, numCtx, timeoutMs };
+}
+
+/** Root URL of an Ollama server, from an OpenAI-style base URL such as http://localhost:11434/v1. */
+export function ollamaRoot(baseUrl: string) {
+  return baseUrl.replace(/\/v1\/?$/, "").replace(/\/$/, "");
 }
 
 export function aiConfig(): AiConfig {
@@ -53,7 +69,10 @@ export function aiConfig(): AiConfig {
     anthropicModel: process.env.AI_ANTHROPIC_MODEL || "claude-opus-5-5",
     openaiModel: process.env.AI_OPENAI_MODEL || "gpt-4.1-mini",
     compat: compatConfig(),
-    embeddingProvider: process.env.OPENAI_API_KEY && process.env.AI_EMBEDDING_PROVIDER !== "none" ? "openai" : "none",
+    ollamaEmbedModel: process.env.AI_OLLAMA_EMBED_MODEL || undefined,
+    embeddingProvider: process.env.AI_EMBEDDING_PROVIDER === "none" ? "none"
+      : process.env.OPENAI_API_KEY ? "openai"
+      : process.env.AI_OLLAMA_EMBED_MODEL ? "ollama" : "none",
     embeddingModel: process.env.AI_EMBEDDING_MODEL || "text-embedding-3-small",
   };
 }

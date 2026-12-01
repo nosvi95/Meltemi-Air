@@ -13,7 +13,9 @@
     "seed:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true})\" && echo Demo data cleared; it is re-seeded on next start",
     "test:rls": "node supabase/tests/rls-check.mjs",
     "test:e2e": "NODE_PATH=$(npm root -g) node tests/e2e/flow.cjs",
-    "sample:pdf": "NODE_PATH=$(npm root -g) node scripts/make-sample-pdf.cjs"
+    "sample:pdf": "NODE_PATH=$(npm root -g) node scripts/make-sample-pdf.cjs",
+    "setup:local-ai": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-local-ai.ps1",
+    "setup:local-ai:unix": "bash scripts/setup-local-ai.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
